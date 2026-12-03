@@ -133,6 +133,7 @@ function formatLink(link, label=null, inline=false) {
 
 function fileconvert(filename, label_or_size=null, inline=true) {
     const archivePath = imageArchivePath(filename);
+    if (!archivePath) return '';
 
     zip.folder(destForImages).file(archivePath, assets.get(filename), {binary: true});
 
@@ -1002,7 +1003,8 @@ function oneScene(path, scene) {
     // Two "image:" lines just appear as separate layers in leaflet.
     let overlays=[]
     if (scene.foreground) {
-        overlays.push(`${fileconvert(scene.foreground, "Foreground", /*inline*/false)}`);
+        const link = fileconvert(scene.foreground, "Foreground", false);
+        if (link) overlays.push(link);
     }
 
     for (const tile of scene.tiles) {
@@ -1012,14 +1014,24 @@ function oneScene(path, scene) {
         // tile.z
         // tile.alpha
         // - [ [[ImageFile2|Optional Alias]], [Top Left Coordinates], [Bottom Right Coordinates] ]
-        let name = tile.texture.src;
-        let pos = name.lastIndexOf('/');
-        if (pos) name = name.slice(pos+1);
-        overlays.push(`${fileconvert(tile.texture.src, name, /*inline*/ false)}, [${coord2(tile.y+tile.height-1, tile.x)}], [${coord2(tile.y, tile.x+tile.width-1)}]`);
+        const source = tile.texture?.src;
+        if (!imageArchivePath(source)) continue;
+        const name = source.slice(source.lastIndexOf('/') + 1);
+        overlays.push(`${fileconvert(source, name, false)}, [${coord2(tile.y+tile.height-1, tile.x)}], [${coord2(tile.y, tile.x+tile.width-1)}]`);
     }
 
     let layers = (overlays.length === 0) ? "" : 'imageOverlay:\n' + overlays.map(layer => `    - [ ${layer} ]\n`).join("");
     // scene.navName - maybe an alias in the frontmatter (if non-empty, and different from scene.name)
+    const background = fileconvert(scene.background?.src, null, false);
+    if (!background) {
+        markdown += '\nScene has no background image.\n';
+        for (const note of scene.notes) {
+            const linkdoc = note.page || note.entry;
+            if (linkdoc) markdown += `- ${formatLink(notefilename(linkdoc), note.label)}\n`;
+        }
+        zip.folder(path).file(zipfilename(scene), markdown, { binary: false });
+        return;
+    }
     markdown += 
         `\n${MARKER}leaflet\n` +
         `id: ${scene.uuid}\n` +
@@ -1035,7 +1047,7 @@ function oneScene(path, scene) {
         `unit: ${scene.grid.units}\n` +
         `showAllMarkers: true\n` +
         `preserveAspect: true\n` +
-        `image: ${fileconvert(scene.background.src, null, /*inline*/false)}\n` +
+        `image: ${background}\n` +
         layers;
 
     // scene.dimensions.distance / distancePixels / height / maxR / ratio
