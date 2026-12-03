@@ -62,3 +62,7 @@ test('portrait is used for generic or wildcard tokens and wildcard skips are exp
     assert.ok(!queued.includes(doc.prototypeToken.texture.src));
     assert.equal(exportDocumentImages({}, true, add), undefined);
 });
+
+test('missing and malformed image sources produce no archive path', () => {
+    for (const source of [null, undefined, '', '   ', 42, 'https://']) assert.equal(imageArchivePath(source), '');
+});
