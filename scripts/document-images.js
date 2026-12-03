@@ -23,10 +23,13 @@ export function exportDocumentImages(doc, enabled, addImage, warn = console.warn
 
 /** Keep download URLs separate from extractable filenames and Markdown links. */
 export function imageArchivePath(source) {
+    if (typeof source !== 'string' || !source.trim()) return '';
     let path = source;
     if (/^https?:\/\//i.test(source)) {
-        const url = new URL(source);
-        path = `remote/${url.host}${url.pathname}`;
+        try {
+            const url = new URL(source);
+            path = `remote/${url.host}${url.pathname}`;
+        } catch { return ''; }
     }
     return path.split('/').filter(Boolean).map(part => {
         try { part = decodeURIComponent(part); } catch { /* Preserve malformed escapes. */ }
